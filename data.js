@@ -2,8 +2,8 @@
    Connect a backend by filling supabaseUrl + supabaseAnonKey (client-safe anon key only).
    Nothing here is a secret. Leave blank to run in clearly-labelled local preview mode. */
 window.ETQ_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  supabaseUrl: "https://vzlfonnrmfhseukcvuyk.supabase.co",
+  supabaseAnonKey: "sb_publishable_GLmmKlA_MpZfIfNaqbFMfA_z70rVm9j",
   aiEndpoint: ""   /* server-side proxy for the ad/conversation analyser; leave blank = interface only */
 };
 

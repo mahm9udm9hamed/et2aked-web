@@ -163,6 +163,7 @@ function render() {
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   bindView(r);
   markNav(path);
+  if (window.SB && SB.connected) hydrateServerViews(r, params);
 }
 function go(hash) { location.hash = hash; }
 
@@ -864,6 +865,25 @@ function bindView(r) {
       reporter, status: 'local_draft',
       trail: [{ ar: 'تم الحفظ على الجهاز (لم يُرسل لأي مراجع)', en: 'Saved on this device (not sent to any reviewer)', at: nowISO(), by: reporter }]
     };
+    const files = Array.from(f.evidence.files || []);
+    const submitServer = window.SB && SB.connected && SB.user();
+    if (submitServer) {
+      msg.innerHTML = `<div class="notice info">${ICON.info}<div>${L('جاري الإرسال إلى الخادم…', 'Sending to the server…')}</div></div>`;
+      (async () => {
+        try {
+          const created = await SB.createReport(rep);
+          let uploaded = 0;
+          for (const file of files) {
+            try { await SB.uploadEvidence(created.id, file); uploaded++; } catch (e) { console.warn(e); }
+          }
+          audit(isObj ? 'objection.created' : 'report.created.server', rep.code, value);
+          go('/report/track?code=' + encodeURIComponent(rep.code) + '&uploaded=' + uploaded);
+        } catch (err) {
+          msg.innerHTML = `<div class="notice warn">${ICON.alert}<div>${L('ما تمّش الإرسال: ', 'Submission failed: ')}${esc(err.message)}</div></div>`;
+        }
+      })();
+      return;
+    }
     STATE.reports.unshift(rep);
     if (isObj) STATE.objections.unshift({ code: rep.code, at: rep.submittedAt, targetValue: value });
     audit(isObj ? 'objection.created' : 'report.created.local', rep.code, value);
@@ -904,10 +924,36 @@ function bindView(r) {
     $('#analyze-out').innerHTML = `<div class="notice warn">${ICON.alert}<div><b>${L('لا توجد نتيجة.', 'No result.')}</b> ${L('التحليل بالذكاء الاصطناعي غير متصل، ومش هنعرض نتيجة وهمية. النص اللي كتبته فضل على جهازك.', 'AI analysis is not connected and we will not show an invented result. The text you entered stayed on your device.')}</div></div>`;
   });
 
-  on('#auth-form', 'submit', (e) => {
+  on('#auth-form', 'submit', async (e) => {
     e.preventDefault();
-    $('#auth-msg').innerHTML = `<div class="notice caution">${ICON.alert}<div>${L('ما حصلش تسجيل دخول: الخادم غير متصل. البيانات اللي كتبتها لم تُرسل.', 'No sign-in happened: the server is not connected. What you typed was not sent anywhere.')}</div></div>`;
-    audit('auth.attempt.blocked', 'no-backend', '');
+    const f = e.target;
+    const email = f.email.value.trim();
+    const pass = f.password.value;
+    const handle = f.handle ? f.handle.value.trim() : '';
+    const msg = $('#auth-msg');
+    if (!window.SB || !SB.connected) {
+      msg.innerHTML = `<div class="notice caution">${ICON.alert}<div>${L('الخادم غير متصل.', 'The server is not connected.')}</div></div>`;
+      return;
+    }
+    if (!email || pass.length < 6) {
+      msg.innerHTML = `<div class="notice warn">${ICON.alert}<div>${L('اكتب بريدًا صحيحًا وكلمة سر ٦ أحرف على الأقل.', 'Enter a valid email and a password of at least 6 characters.')}</div></div>`;
+      return;
+    }
+    msg.innerHTML = `<div class="notice info">${ICON.info}<div>${L('جاري التنفيذ…', 'Working…')}</div></div>`;
+    try {
+      if (f.dataset.tab === 'register' || document.body.dataset.authtab === 'register' || !!f.handle) {
+        await SB.signUp(email, pass, handle || email.split('@')[0]);
+      } else {
+        await SB.signIn(email, pass);
+      }
+      STATE.session = { handle: SB.displayName() };
+      save();
+      msg.innerHTML = `<div class="notice ok">${ICON.check}<div>${L('تم. تم تسجيل الدخول.', 'Done. You are signed in.')}</div></div>`;
+      audit('auth.signin', email, '');
+      setTimeout(() => go('/dashboard'), 600);
+    } catch (err) {
+      msg.innerHTML = `<div class="notice warn">${ICON.alert}<div>${esc(err.message)}</div></div>`;
+    }
   });
 
   $$('[data-mod]').forEach((b) => b.addEventListener('click', () => {
@@ -936,3 +982,140 @@ window.addEventListener('hashchange', render);
 applyPrefs();
 if (!location.hash) location.replace('#/');
 render();
+
+/* ---------- server-backed views (Supabase) ---------- */
+async function hydrateServerViews(r, params) {
+  const main = $('#main');
+  const signedIn = !!(window.SB && SB.user());
+
+  if (r.name === '/dashboard') {
+    if (!signedIn) {
+      main.innerHTML = `
+      <h1>${L('حسابي', 'My account')}</h1>
+      <div class="notice info">${ICON.info}<div>${L('الخادم متصل. سجّل الدخول عشان تشوف بلاغاتك المحفوظة في قاعدة البيانات.', 'The server is connected. Sign in to see the reports stored in the database.')}</div></div>
+      <div class="row section"><a class="btn btn-primary" href="#/auth?tab=login">${L('تسجيل الدخول', 'Sign in')}</a><a class="btn btn-ghost" href="#/auth?tab=register">${L('حساب جديد', 'Create account')}</a></div>`;
+      return;
+    }
+    main.innerHTML = `<h1>${L('حسابي', 'My account')}</h1><div class="card soft"><div class="row between"><div><b>${esc(SB.displayName())}</b><div class="small muted">${esc(SB.user().email)}</div></div><button class="btn btn-ghost btn-sm" data-signout>${L('خروج', 'Sign out')}</button></div></div><div id="db-reports" class="section"><div class="card soft small muted">${L('بجيب بلاغاتك…', 'Loading your reports…')}</div></div>`;
+    bindSignOut();
+    try {
+      const rows = await SB.myReports();
+      const published = rows.filter((x) => x.status === 'published').length;
+      const review = rows.filter((x) => x.status === 'submitted' || x.status === 'under_review').length;
+      $('#db-reports').innerHTML = `
+        <div class="grid3">
+          <div class="card pad-sm"><div class="small muted">${L('بلاغاتك', 'Your reports')}</div><div style="font-size:1.6rem;font-weight:900">${rows.length}</div></div>
+          <div class="card pad-sm"><div class="small muted">${L('منشورة', 'Published')}</div><div style="font-size:1.6rem;font-weight:900">${published}</div></div>
+          <div class="card pad-sm"><div class="small muted">${L('قيد المراجعة', 'Under review')}</div><div style="font-size:1.6rem;font-weight:900">${review}</div></div>
+        </div>
+        <div class="section-head" style="margin-top:18px"><h2>${L('بلاغاتي', 'My reports')}</h2><a class="small" href="#/report/new">${L('بلاغ جديد', 'New report')}</a></div>
+        ${rows.length ? `<div class="list">${rows.map((x) => `<a class="item" style="display:block;color:inherit;text-decoration:none" href="#/report/track?code=${encodeURIComponent(x.code)}">
+          <div class="row between"><b>${esc(x.code)}</b>${statusBadge(x.status)}</div>
+          <div class="meta" style="margin-top:4px"><span>${esc(x.category)}</span><span>·</span><span>${fmtDate(x.created_at)}</span><span>·</span><span>${esc(x.target_value)}</span></div>
+        </a>`).join('')}</div>` : `<div class="empty"><p class="small muted">${L('مفيش بلاغات لسه.', 'No reports yet.')}</p><a class="btn btn-primary" href="#/report/new">${L('قدّم أول بلاغ', 'File your first report')}</a></div>`}`;
+    } catch (e) {
+      $('#db-reports').innerHTML = `<div class="notice warn">${ICON.alert}<div>${esc(e.message)}</div></div>`;
+    }
+    return;
+  }
+
+  if (r.name === '/admin') {
+    if (!signedIn) {
+      main.innerHTML = `<h1>${L('لوحة الإدارة', 'Admin dashboard')}</h1><div class="notice caution">${ICON.alert}<div>${L('الصلاحية الإدارية بتتفرض على الخادم. سجّل الدخول بحساب مراجع.', 'Admin rights are enforced server-side. Sign in with a moderator account.')}</div></div><a class="btn btn-primary" href="#/auth?tab=login">${L('تسجيل الدخول', 'Sign in')}</a>`;
+      return;
+    }
+    try {
+      const rows = await SB.queue();
+      main.innerHTML = `
+      <h1>${L('لوحة الإدارة', 'Admin dashboard')}</h1>
+      <div class="notice info">${ICON.info}<div>${L('متصل بقاعدة البيانات. القرارات هنا بتتكتب في reports و moderation_actions و audit_log، والصلاحية محكومة بسياسات RLS على الخادم.', 'Connected to the database. Decisions here write to reports, moderation_actions and audit_log, and permissions are enforced by RLS on the server.')}</div></div>
+      <div class="section-head" style="margin-top:16px"><h2>${L('قائمة المراجعة', 'Moderation queue')}</h2><span class="small muted">${rows.length}</span></div>
+      <div class="list">${rows.length ? rows.map((x) => `<div class="item">
+        <div class="row between"><b>${esc(x.code)}</b>${statusBadge(x.status)}</div>
+        <div class="meta" style="margin-top:4px"><span>${esc(x.target_type)}: ${esc(x.target_value)}</span><span>·</span><span>${esc(x.category)}</span><span>·</span><span>${fmtDate(x.created_at)}</span></div>
+        <p class="small" style="margin:8px 0">${esc(x.description)}</p>
+        <div class="meta"><span>${L('مقدّم البلاغ', 'Filed by')}: ${esc(x.reporter_handle)}</span></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn btn-ghost btn-sm" data-sbmod="approve" data-id="${esc(x.id)}">${L('قبول ونشر', 'Approve and publish')}</button>
+          <button class="btn btn-ghost btn-sm" data-sbmod="info" data-id="${esc(x.id)}">${L('طلب معلومات', 'Request more info')}</button>
+          <button class="btn btn-danger btn-sm" data-sbmod="reject" data-id="${esc(x.id)}">${L('رفض', 'Reject')}</button>
+        </div></div>`).join('') : `<div class="empty"><p class="small muted">${L('مفيش بلاغات مستنية المراجعة.', 'Nothing waiting for review.')}</p></div>`}</div>
+      <div id="mod-msg" class="section"></div>`;
+      $$('[data-sbmod]').forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true;
+        try {
+          await SB.moderate(b.getAttribute('data-id'), b.getAttribute('data-sbmod'), L('قرار من لوحة الإدارة', 'Decision from the admin dashboard'));
+          $('#mod-msg').innerHTML = `<div class="notice ok">${ICON.check}<div>${L('تم حفظ القرار في قاعدة البيانات.', 'The decision is saved in the database.')}</div></div>`;
+          hydrateServerViews(r, params);
+        } catch (err) {
+          $('#mod-msg').innerHTML = `<div class="notice warn">${ICON.alert}<div>${esc(err.message)}</div></div>`;
+          b.disabled = false;
+        }
+      }));
+    } catch (e) {
+      main.innerHTML = `<h1>${L('لوحة الإدارة', 'Admin dashboard')}</h1><div class="notice warn">${ICON.alert}<div>${L('الخادم رفض الطلب: ', 'The server refused: ')}${esc(e.message)}</div></div>`;
+    }
+    return;
+  }
+
+  if (r.name === '/report/track') {
+    const code = (params.get('code') || '').trim().toUpperCase();
+    if (!code) return;
+    const uploaded = params.get('uploaded');
+    if (!signedIn) {
+      main.innerHTML = `<h1>${L('متابعة بلاغ', 'Track a report')}</h1>
+      <div class="notice info">${ICON.info}<div>${L('البلاغ محفوظ على الخادم. سجّل الدخول بنفس الحساب اللي قدّمت بيه عشان تشوف حالته.', 'The report is stored on the server. Sign in with the account that filed it to see its status.')}</div></div>
+      <form id="track-form" class="card searchbar"><div><label for="code">${L('كود البلاغ', 'Report code')}</label><input id="code" name="code" type="text" value="${esc(code)}" placeholder="ETQ-XXXX-XXXX"></div><button class="btn btn-primary" type="submit" style="align-self:end">${L('اعرض', 'Show')}</button></form>
+      <div class="row section"><a class="btn btn-primary" href="#/auth?tab=login">${L('تسجيل الدخول', 'Sign in')}</a></div>`;
+      on('#track-form', 'submit', (ev) => { ev.preventDefault(); go('/report/track?code=' + encodeURIComponent($('#code').value.trim().toUpperCase())); });
+      return;
+    }
+    try {
+      const rec = await SB.reportByCode(code);
+      if (!rec) {
+        main.innerHTML = `<h1>${L('متابعة بلاغ', 'Track a report')}</h1><div class="empty"><p>${L('مفيش بلاغ بالكود ده على حسابك.', 'No report with that code on your account.')}</p><a class="btn btn-ghost" href="#/dashboard">${L('حسابي', 'My account')}</a></div>`;
+        return;
+      }
+      main.innerHTML = `
+      <h1>${L('متابعة بلاغ', 'Track a report')}</h1>
+      ${uploaded !== null ? `<div class="notice ok">${ICON.check}<div>${L(`تم إرسال البلاغ للخادم، وترفع ${uploaded} ملف دليل.`, `The report reached the server; ${uploaded} evidence file(s) uploaded.`)}</div></div>` : ''}
+      <div class="card section">
+        <div class="row between"><h2 style="margin:0;font-size:1.1rem">${esc(rec.code)}</h2>${statusBadge(rec.status)}</div>
+        <div class="meta" style="margin:6px 0 12px"><span>${L('مقدّم البلاغ', 'Filed by')}: ${esc(rec.reporter_handle)}</span><span>·</span><span>${fmtDateTime(rec.created_at)}</span><span>·</span><span>${esc(rec.category)}</span></div>
+        <p class="small">${esc(rec.description)}</p>
+        <div class="kv" style="margin-top:10px">
+          <div><dt>${L('المُعرِّف', 'Identifier')}</dt><dd>${esc(rec.target_type)}: ${esc(rec.target_value)}</dd></div>
+          <div><dt>${L('الحالة', 'Status')}</dt><dd>${esc(rec.status)}</dd></div>
+          ${rec.published_at ? `<div><dt>${L('تاريخ النشر', 'Published')}</dt><dd>${fmtDate(rec.published_at)}</dd></div>` : ''}
+        </div>
+        ${rec.mod_note ? `<div class="notice info" style="margin-top:12px">${ICON.info}<div>${esc(rec.mod_note)}</div></div>` : ''}
+        <div class="small muted" style="margin-top:12px">${L('مفيش نشر قبل المراجعة. لو انشر، بيظهر باسمك المستعار مع تاريخه وأدلته.', 'Nothing is public before moderation. If published, it shows under your handle with its date and evidence.')}</div>
+      </div>`;
+    } catch (e) {
+      main.innerHTML = `<h1>${L('متابعة بلاغ', 'Track a report')}</h1><div class="notice warn">${ICON.alert}<div>${esc(e.message)}</div></div>`;
+    }
+    return;
+  }
+
+  if (r.name === '/results') {
+    const q = normalizeQuery((params.get('q') || ''));
+    if (!q.value) return;
+    try {
+      const rows = await SB.publishedReportsFor(q.type, q.value);
+      if (!rows || !rows.length) return;
+      const box = document.createElement('section');
+      box.className = 'section';
+      box.innerHTML = `<div class="section-head"><h2>${L('بلاغات منشورة عن المُعرِّف ده', 'Published reports for this identifier')}</h2><span class="small muted">${rows.length}</span></div>
+      <div class="list">${rows.map((x) => `<div class="item">
+        <div class="row between"><span class="badge">${L('بلاغ من مستخدم', 'Report from a user')}</span><span class="badge ok">${L('منشور بعد مراجعة', 'Published after moderation')}</span></div>
+        <p class="small" style="margin:8px 0 6px">${esc(x.description)}</p>
+        <div class="meta"><span>${L('مقدّم البلاغ', 'Filed by')}: ${esc(x.reporter_handle)}</span><span>·</span><span>${fmtDate(x.published_at)}</span><span>·</span><span>${esc(x.category)}</span><span>·</span><span>${L('أدلة', 'Evidence')}: ${x.evidence_count}</span></div>
+      </div>`).join('')}</div>`;
+      main.appendChild(box);
+    } catch (e) { /* silent: no published reports */ }
+  }
+}
+function bindSignOut() {
+  const b = document.querySelector('[data-signout]');
+  if (b) b.addEventListener('click', () => { SB.signOut(); STATE.session = null; save(); go('/'); render(); });
+}
