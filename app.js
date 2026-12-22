@@ -544,7 +544,11 @@ function viewReportNew(params) {
       ? L('الاعتراض بيتسجّل باسمك جانب البلاغ، ويتراجع بنفس مسار المراجعة.', 'Your objection is recorded under your name next to the report and reviewed the same way.')
       : L('اكتب اللي حصل بالتفصيل. البلاغ مش بينشر قبل المراجعة، وبيتعرض باسمك أو باسمك المستعار — مش باسم المنصة.', 'Describe what happened. Nothing is published before moderation, and the report shows under your name or your public handle — never as the platform own finding.')}</p>
 
-  <div class="notice caution">${ICON.alert}<div>${L('البلاغ بيُحفظ على جهازك فقط في النسخة دي (مفيش خادم متصل)، وما بيوصلش لأي مراجع. هيتحوّل لبلاغ حقيقي أول ما تتربط قاعدة البيانات.', 'In this build the report is saved on your device only (no server is connected) and reaches no reviewer. It becomes a real submission once the database is connected.')}</div></div>
+  ${(window.SB && SB.connected)
+    ? `<div class="notice ok">${ICON.check}<div>${(window.SB && SB.user())
+        ? L('البلاغ هيتحفظ في قاعدة البيانات ويروح لقائمة المراجعة، والأدلة بتترفع للتخزين. مش بينشر قبل المراجعة.', 'The report is saved to the database and goes to the moderation queue, and evidence uploads to storage. Nothing is public before moderation.')
+        : L('سجّل الدخول الأول عشان البلاغ يتحفظ في قاعدة البيانات ويوصل للمراجعة. من غير حساب بيتحفظ على جهازك بس.', 'Sign in first so the report is stored in the database and reaches moderation. Without an account it stays on your device only.')}</div></div>`
+    : `<div class="notice caution">${ICON.alert}<div>${L('البلاغ بيُحفظ على جهازك فقط في النسخة دي (مفيش خادم متصل)، وما بيوصلش لأي مراجع.', 'In this build the report is saved on your device only and reaches no reviewer.')}</div></div>`}
 
   <form id="report-form" class="card" style="margin-top:14px" novalidate>
     ${biz ? `<input type="hidden" name="bizId" value="${esc(biz.id)}">` : ''}
@@ -693,7 +697,9 @@ function viewAuth(params) {
   return `
   <h1>${L('الحساب', 'Account')}</h1>
   <div class="chips" style="margin-bottom:12px"><a class="chip ${tab === 'login' ? 'ok' : ''}" href="#/auth?tab=login">${L('دخول', 'Sign in')}</a><a class="chip ${tab === 'register' ? 'ok' : ''}" href="#/auth?tab=register">${L('حساب جديد', 'Create account')}</a></div>
-  <div class="notice caution">${ICON.alert}<div><b>${L('الحسابات غير مفعّلة في النسخة دي.', 'Accounts are not active in this build.')}</b> ${L('تسجيل الدخول محتاج خادم (Supabase) لسه ما اتربطش. النموذج تحت شكله النهائي، لكن ما بيعملش حساب ولا بيدخّلك — ومش هنقول إنه نجح وهو مش حاصل.', 'Sign-in needs a server (Supabase) that is not connected yet. The form below is the final shape, but it creates no account and signs nobody in — and we will not report a success that did not happen.')}</div></div>
+  ${(window.SB && SB.connected)
+    ? `<div class="notice ok">${ICON.check}<div><b>${L('الحسابات مفعّلة.', 'Accounts are live.')}</b> ${L('الحساب بيتحفظ في قاعدة البيانات، واسم العرض بتاعك هو اللي يظهر مع بلاغاتك.', 'Your account is stored in the database, and your display handle is what appears next to your reports.')}</div></div>`
+    : `<div class="notice caution">${ICON.alert}<div><b>${L('الحسابات غير مفعّلة في النسخة دي.', 'Accounts are not active in this build.')}</b> ${L('تسجيل الدخول محتاج خادم (Supabase) لسه ما اتربطش.', 'Sign-in needs a server (Supabase) that is not connected yet.')}</div></div>`}
   <form id="auth-form" class="card" style="margin-top:14px">
     <div class="field"><label for="auEmail">${L('البريد الإلكتروني', 'Email')}</label><input id="auEmail" name="email" type="email" dir="ltr" autocomplete="email"></div>
     ${tab === 'register' ? `<div class="field"><label for="auHandle">${L('اسم العرض (يظهر مع بلاغاتك)', 'Display handle (shown with your reports)')}</label><input id="auHandle" name="handle" type="text"></div>` : ''}
