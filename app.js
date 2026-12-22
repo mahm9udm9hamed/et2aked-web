@@ -141,7 +141,8 @@ function render() {
       case '/results': html = viewResults(params); break;
       case '/business': html = viewBusiness(r.args[0], params); break;
       case '/risk': html = viewRisk(r.args[0], params); break;
-      case '/report': html = viewReportNew(params); break;
+      case '/report':
+      case '/report/new': html = viewReportNew(params); break;
       case '/report/track': html = viewTrack(params); break;
       case '/authorities': html = viewAuthorities(params); break;
       case '/incident': html = viewIncidentForm(params); break;
@@ -178,8 +179,8 @@ function applyPrefs() {
   if (!BACKEND.connected) {
     banner.hidden = false;
     banner.textContent = L(
-      'نسخة تجريبية: لا يوجد خادم متصل — البلاغات تبقى على جهازك فقط، والحسابات غير مفعّلة.',
-      'Preview build: no backend connected — reports stay on this device, accounts are not active.');
+      'نسخة تجريبية: لا خادم متصل — البلاغات تبقى على جهازك، والحسابات غير مفعّلة.',
+      'Preview build: no backend — reports stay on this device, accounts inactive.');
   } else { banner.hidden = true; }
   $('#footer-note').textContent = L(
     `اتأكد — منصة فحص مؤشرات قبل الدفع. لا تصدر المنصة أحكامًا على أي شخص؛ كل بلاغ يُعرض باسم من قدّمه. آخر تحقق من بيانات الجهات الرسمية: ${ETQ_DATA.meta.verifiedOnAr}.`,
@@ -337,7 +338,7 @@ function viewHome() {
     <form id="home-search" class="searchbar" role="search">
       <div>
         <label for="q" class="small">${L('ابحث برقم الهاتف أو رابط الحساب أو الموقع', 'Search by phone, account link or website')}</label>
-        <input id="q" name="q" type="search" inputmode="search" autocomplete="off" placeholder="${L('مثال: 01012345678 أو facebook.com/pagename', 'e.g. 01012345678 or facebook.com/pagename')}" aria-describedby="q-hint">
+        <input id="q" name="q" type="search" inputmode="search" autocomplete="off" placeholder="01012345678" aria-describedby="q-hint">
         <div id="q-hint" class="hint" style="margin-top:6px">${L('أرقام عربية أو إنجليزية، والرابط بأي شكل. بنطبّع الرقم الأول قبل البحث.', 'Arabic or Latin digits, links in any form. We normalise the number before searching.')}</div>
       </div>
       <button class="btn btn-primary" type="submit" style="align-self:end">${L('افحص الآن', 'Check now')}</button>
@@ -379,7 +380,7 @@ function viewSearch() {
   <form id="search-form" class="card searchbar" role="search" style="margin-top:14px">
     <div>
       <label for="sq">${L('رقم هاتف / رابط صفحة / موقع / اسم نشاط', 'Phone / page link / website / business name')}</label>
-      <input id="sq" name="q" type="search" autocomplete="off" placeholder="${L('01012345678 — facebook.com/name — example.com', '01012345678 — facebook.com/name — example.com')}">
+      <input id="sq" name="q" type="search" autocomplete="off" placeholder="01012345678">
       <div id="detect" class="hint" style="margin-top:8px">${L('هنكتشف نوع المُعرِّف تلقائيًا.', 'We detect the identifier type automatically.')}</div>
     </div>
     <button class="btn btn-primary" type="submit" style="align-self:end">${L('افحص', 'Check')}</button>
@@ -556,7 +557,7 @@ function viewReportNew(params) {
     </div>
     <div class="field">
       <label for="targetValue">${L('المُعرِّف (الرقم / الرابط / الاسم)', 'Identifier (number / link / name)')}</label>
-      <input id="targetValue" name="targetValue" type="text" required value="${esc(t || (biz && biz.identifiers[0] ? biz.identifiers[0].value : ''))}" placeholder="${L('01012345678 أو facebook.com/pagename', '01012345678 or facebook.com/pagename')}">
+      <input id="targetValue" name="targetValue" type="text" required value="${esc(t || (biz && biz.identifiers[0] ? biz.identifiers[0].value : ''))}" placeholder="01012345678">
     </div>
     <div class="field">
       <label for="targetName">${L('اسم النشاط كما ظهر لك (اختياري)', 'Business name as you saw it (optional)')}</label>

@@ -4,7 +4,7 @@
 
 A pre-payment check for online sellers in Egypt: search a phone number, page link, website or business name and see what is verified, what users reported, and what is still unknown — before sending money.
 
-- **Live site:** https://mahm9udm9hamed.github.io/et2aked/
+- **Live site:** https://mahm9udm9hamed.github.io/et2aked-web/
 - **Stack:** static HTML/CSS/JS (no build step, no framework), Supabase (Postgres + Auth + Storage) for the backend.
 - **Languages:** Arabic (default, RTL) and English. Light and dark themes.
 
@@ -88,9 +88,8 @@ index.html                 app shell
 styles.css                 design system (tokens, light/dark, RTL)
 app.js                     router, views, search normalisation, risk rules, moderation preview
 data.js                    config + verified authorities + FAQ + demo records
-supabase/migrations/
-  0001_init.sql            schema
-  0002_rls_and_seed.sql    row-level security + seed of the verified directory
+0001_init.sql              schema
+0002_rls_and_seed.sql      row-level security + seed of the verified directory
 .env.example               server-side variables (never the anon key)
 ```
 
