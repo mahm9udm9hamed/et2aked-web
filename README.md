@@ -90,6 +90,7 @@ app.js                     router, views, search normalisation, risk rules, mode
 data.js                    config + verified authorities + FAQ + demo records
 0001_init.sql              schema
 0002_rls_and_seed.sql      row-level security + seed of the verified directory
+0003_hardening.sql         is_staff fix, plans RLS, evidence storage, public view
 .env.example               server-side variables (never the anon key)
 ```
 
