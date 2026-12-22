@@ -33,6 +33,7 @@ const BACKEND = (window.ETQ_CONFIG && window.ETQ_CONFIG.supabaseUrl && window.ET
 } : { connected: false };
 
 const AI_CONFIGURED = !!(window.ETQ_CONFIG && window.ETQ_CONFIG.aiEndpoint);
+const INTAKE_CLOSED = !(window.ETQ_CONFIG && window.ETQ_CONFIG.intakeClosed === false);
 
 /* ---------- audit trail ---------- */
 function audit(action, target, detail) {
@@ -296,7 +297,7 @@ function computeRisk(b) {
     level = 'caution';
     analysis.push({ ar: 'مفيش غير مُعرِّف واحد متحقق منه، وده مش كفاية لصورة كاملة.', en: 'Only one verified identifier exists, which is not enough for a full picture.' });
   }
-  if (published.length === 0 && level === 'ok') {
+  if (published.length === 0) {
     analysis.push({ ar: 'غياب البلاغات مش شهادة سلامة: معناه إن محدش قدّم بلاغ عندنا، مش إن النشاط مضمون.', en: 'No reports is not a clean bill: it means nobody filed one with us, not that the business is guaranteed.' });
   }
   if (review.length > 0) limits.push({ ar: `فيه ${review.length} بلاغ قيد المراجعة ولم يُنشر — مش داخل التقييم.`, en: `${review.length} report(s) are under review and not published — not counted here.` });
@@ -422,9 +423,12 @@ function viewResults(params) {
   ${(!exact.length && !possible.length) ? `
   <div class="empty section">
     ${ICON.search}
-    <h2 style="font-size:1.15rem">${L('مفيش بيانات موثّقة عن المُعرِّف ده', 'No verified data for this identifier')}</h2>
-    <p class="small muted">${L('ده مش معناه إن النشاط آمن ولا إنه خطر. معناه إن الرقم أو الحساب ده مش موجود عندنا ببيانات موثّقة، فما نقدرش نأكد أي حاجة.', 'This does not mean the seller is safe or unsafe. It means the number or account is not in our data with verified evidence, so we cannot confirm anything.')}</p>
-    <div class="row" style="justify-content:center"><a class="btn btn-primary" href="#/report/new?target=${encodeURIComponent(q.value)}&type=${encodeURIComponent(q.type)}">${L('قدّم بلاغ عن تجربة حصلتلك', 'Report what happened to you')}</a><a class="btn btn-ghost" href="#/authorities">${L('الجهات الرسمية', 'Official bodies')}</a></div>
+    <h2 style="font-size:1.15rem">${L('مفيش بلاغات مسجّلة عن المُعرِّف ده', 'No reports on record for this identifier')}</h2>
+    <p class="small muted">${L('ده مش شهادة إن النشاط سليم. معناه إن محدش بلّغ عندنا عن الرقم أو الحساب ده، وإننا ما لقيناش بيانات موثّقة تربطه بنشاط. نتيحة فاضية مش تصريح أمان.', 'This is not a clean bill of health. It means nobody has reported this number or account to us, and we found no verified data tying it to a business. A blank result is not clearance.')}</p>
+    <div class="row" style="justify-content:center">${INTAKE_CLOSED
+      ? `<a class="btn btn-primary" href="#/authorities">${L('الجهات الرسمية', 'Official bodies')}</a>`
+      : `<a class="btn btn-primary" href="#/report/new?target=${encodeURIComponent(q.value)}&type=${encodeURIComponent(q.type)}">${L('قدّم بلاغ عن تجربة حصلتلك', 'Report what happened to you')}</a><a class="btn btn-ghost" href="#/authorities">${L('الجهات الرسمية', 'Official bodies')}</a>`}</div>
+    ${INTAKE_CLOSED ? `<p class="small muted" style="margin-top:10px">${L('تقديم البلاغات متوقف مؤقتًا لحد ما نفعّل المراجعة.', 'Report intake is paused until moderation is active.')}</p>` : ''}
   </div>` : ''}
   <div class="notice info section">${ICON.info}<div>${L('مصادر غير متصلة: سجل تجاري، تحقق بنكي، بيانات شركات الشحن. غيابها معناه «لم يمكن التحقق»، وليس «سليم».', 'Sources not connected: commercial registry, bank verification, courier records. Their absence means “could not be verified”, not “clean”.')}</div></div>`;
 }
@@ -464,7 +468,7 @@ function viewBusiness(id) {
       <p class="small" style="margin:8px 0 6px">${esc(L(r.summaryAr, r.summaryEn))}</p>
       <div class="meta"><span>${L('مقدّم البلاغ', 'Filed by')}: ${esc(L(r.reporterAr, r.reporterEn))}</span><span>·</span><span>${esc(r.submittedAt)}</span><span>·</span><span>${L('أدلة مرفقة', 'Evidence files')}: ${r.evidenceCount}</span><span>·</span><span>${esc(L(r.categoryAr, r.categoryEn))}</span></div>
       <div class="small muted" style="margin-top:6px">${L('المنصة بتنقل هذا البلاغ كما قدّمه صاحبه، ولا تعتمده كحقيقة نهائية.', 'The platform relays this report as its author filed it and does not adopt it as a final fact.')}</div>
-    </div>`).join('') : `<div class="empty"><p class="small muted">${L('مفيش بلاغات منشورة بعد مراجعة عن النشاط ده.', 'No moderated, published reports about this business.')}</p></div>`}
+    </div>`).join('') : `<div class="empty"><p class="small muted">${L('مفيش بلاغات منشورة عن النشاط ده — وده مش معناه إنه سليم، معناه إن محدش بلّغ عندنا.', 'No published reports about this business — that is not a clean bill, it means nobody has reported it to us.')}</p></div>`}
     ${review.length ? `<div class="notice caution">${ICON.info}<div>${L(`فيه ${review.length} بلاغ قيد المراجعة، غير منشور وغير ظاهر بأسماء.`, `${review.length} report(s) are under review: not published, not shown with names.`)}</div></div>` : ''}
   </section>
 
@@ -533,6 +537,7 @@ const CATEGORIES = [
   { ar: 'أخرى', en: 'Other' }
 ];
 function viewReportNew(params) {
+  if (INTAKE_CLOSED) return viewIntakeClosed();
   const mode = params.get('mode') === 'objection' ? 'objection' : 'report';
   const t = params.get('target') || '';
   const ty = params.get('type') || 'phone';
@@ -594,6 +599,18 @@ function viewReportNew(params) {
     <button class="btn btn-primary btn-block" type="submit">${L('أرسل للمراجعة', 'Submit for moderation')}</button>
     <div id="report-msg" style="margin-top:10px"></div>
   </form>`;
+}
+
+function viewIntakeClosed() {
+  return `
+  <h1>${L('تقديم البلاغات متوقف مؤقتًا', 'Report intake is paused')}</h1>
+  <div class="notice caution">${ICON.alert}<div><b>${L('البلاغات متوقفة مؤقتًا لحد ما نفعّل المراجعة.', 'Report intake is paused until moderation is active.')}</b></div></div>
+  <div class="card section">
+    <p class="small">${L('مش بنستقبل بلاغات جديدة دلوقتي، وبنرفض أي رفع أدلة، لأن مفيش مراجع مستلم البلاغات في الوقت الحالي. بلاغ بيوصل ومحدش بيراجعه أسوأ من عدم التقديم — بيخلّي صاحبه فاكر إنه عمل حاجة وهو ما عملش.', 'We are not accepting new reports and evidence uploads right now, because no reviewer is receiving them. A report that arrives unseen is worse than no report: the person who filed it believes they did something when nothing happened.')}</p>
+    <p class="small muted">${L('اللي شغال عادي: البحث، دليل الجهات الرسمية بأرقامه المتحقق منها، الأسئلة الشائعة، الخصوصية، والشروط.', 'Still working: search, the official authorities directory with its verified numbers, the FAQ, privacy and terms.')}</p>
+    <div class="row"><a class="btn btn-primary" href="#/authorities">${L('الجهات الرسمية', 'Official authorities')}</a><a class="btn btn-ghost" href="#/search">${L('ابحث عن نشاط', 'Search a seller')}</a></div>
+  </div>
+  <div class="notice info section">${ICON.info}<div>${L('لو حصلتلك واقعة نصب دلوقتي، الطريق العملي هو دليل الجهات: مكافحة جرائم تقنية المعلومات ١٠٨، أو محضر في قسم الشرطة، ومعاهم جهاز حماية المستهلك لو الموضوع تجاري.', 'If you were defrauded now, use the authorities directory: cybercrime on 108, a police report, and the consumer agency for a commercial dispute.')}</div></div>`;
 }
 
 function viewTrack(params) {
@@ -851,6 +868,7 @@ function bindView(r) {
 
   on('#report-form', 'submit', (e) => {
     e.preventDefault();
+    if (INTAKE_CLOSED) { render(); return; }
     const f = e.target;
     const msg = $('#report-msg');
     const value = f.targetValue.value.trim();
