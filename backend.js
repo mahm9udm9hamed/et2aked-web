@@ -83,7 +83,7 @@
       if (!s) throw new Error('not signed in');
       const body = [{
         code: rep.code, target_type: rep.targetType, target_value: rep.targetValue,
-        target_name: rep.targetName || null, category: rep.category, description: rep.description,
+        target_name: rep.targetName || null, category: rep.categoryAr || rep.category || 'other', description: rep.description,
         reporter_id: s.user.id, reporter_handle: rep.reporter, status: 'submitted'
       }];
       const rows = await rest('reports', { method: 'POST', headers: { Prefer: 'return=representation' }, body });
